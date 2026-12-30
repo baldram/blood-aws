@@ -256,6 +256,30 @@ test "a batch of Kinesis is read, its data as the bytes that were put" {
     assert std.json.encode(KinesisBatchResponse { batch_item_failures: [] }) == "{\"batchItemFailures\":[]}"
 }
 
+test "a Kinesis batch with required data distinguishes missing, null and empty bytes" {
+    let prefix = "{\"Records\":[{\"kinesis\":{\"data\":\"\"}},{\"eventID\":\"second\",\"kinesis\":{\"partitionKey\":\"p\""
+    let end = "}}]}"
+    for member in ["", ",\"data\":null", ",\"data\":7", ",\"data\":\"not!base64\""] {
+        let result = try std.json.decode<KinesisEventWithData>("${prefix}${member}${end}")
+        assert result is .Err(_)
+        if result is .Err(bad) { assert bad.field == .Some("Records[1].kinesis.data") }
+    }
+    let wire = "${prefix},\"extra\":true,\"data\":\"/w==\"${end}"
+    let checked: KinesisEventWithData = std.json.decode(wire)?
+    assert checked.records[0].kinesis.data.bytes.is_empty()
+    assert checked.records[1].kinesis.data.bytes == [255u8] && checked.records[1].kinesis.partition_key == "p"
+    let legacy: KinesisEvent = std.json.decode(wire)?
+    assert std.json.encode(checked) == std.json.encode(legacy)
+}
+
+test "a Kinesis batch with required data cannot default its enclosing containers" {
+    for wire in ["{}", "{\"Records\":null}", "{\"Records\":[null]}", "{\"Records\":[{}]}", "{\"Records\":[{\"kinesis\":null}]}"] {
+        assert (try std.json.decode<KinesisEventWithData>(wire)) is .Err(_)
+    }
+    let empty: KinesisEventWithData = std.json.decode("{\"Records\":[]}")?
+    assert empty.records.is_empty()
+}
+
 test "a job of S3 Batch Operations is read in both of its schema versions, and answered" {
     // aws-lambda-go, events/testdata/s3-batch-job-event-request-1.0.json
     let one: S3BatchJobEvent = std.json.decode("{\"invocationSchemaVersion\":\"1.0\",\"invocationId\":\"YXNkbGZqYWRmaiBhc2RmdW9hZHNmZGpmaGFzbGtkaGZza2RmaAo\",\"job\":{\"id\":\"f3cc4f60-61f6-4a2b-8a21-d07600c373ce\"},\"tasks\":[{\"taskId\":\"dGFza2lkZ29lc2hlcmUK\",\"s3Key\":\"customerImage1.jpg\",\"s3VersionId\":\"1\",\"s3BucketArn\":\"arn:aws:s3:us-east-1:0123456788:awsexamplebucket\"}]}")?

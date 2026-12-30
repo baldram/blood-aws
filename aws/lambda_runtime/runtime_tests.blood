@@ -729,9 +729,8 @@ test "an event that is not read once its null members were left out fails with w
         assert std.text.contains(told[0].body, "expected str in the member `accountId`, at byte 62 of the event as it was read again (")
         ()
     }
-    // What stops the first reading, and is no `null` to leave out, fails as it always did:
-    // the byte is one of the event.
-    assert unread_as<aws.lambda_runtime.events.ApiGatewayV2HttpRequest>("{\"version\":\"2.0\",\"requestContext\":{\"accountId\":7}}") == "the event is not what this function reads: expected str at byte 47"
+    // On the first reading the byte is in the original event.
+    assert unread_as<aws.lambda_runtime.events.ApiGatewayV2HttpRequest>("{\"version\":\"2.0\",\"requestContext\":{\"accountId\":7}}") == "the event is not what this function reads: expected str in the member `accountId` at byte 47"
     // A `null` in a list is none to leave out: after the member before it was, the failure is
     // that one, in the copy.
     assert unread_as<Loose>("{\"headers\":null,\"payload\":1,\"attrs\":{},\"list\":[],\"records\":[null]}") == "the event is not what this function reads: expected LooseRecord in the member `records`, at byte 45 of the event as it was read again (without the `null` members, and with the whole numbers written plainly, that stopped a reading before): that is not the byte of the event as it came"
@@ -894,8 +893,8 @@ test "an event with a whole number written as 1.0 or 1.58E12 where its structure
     // What no integer was read from is as it came.
     assert std.json.encode(sized.any) == "{\"size\":4.0}"
     // Not whole, a text, and more than the integer holds: what stops the reading still does.
-    assert unread_as<Sized>("{\"size\":1.5}") == "the event is not what this function reads: expected i64 at byte 8"
-    assert unread_as<Sized>("{\"size\":\"1.0\"}") == "the event is not what this function reads: expected i64 at byte 8"
+    assert unread_as<Sized>("{\"size\":1.5}") == "the event is not what this function reads: expected i64 in the member `size` at byte 8"
+    assert unread_as<Sized>("{\"size\":\"1.0\"}") == "the event is not what this function reads: expected i64 in the member `size` at byte 8"
     assert unread_as<Sized>("{\"size\":1.0,\"count\":2.5}").starts_with("the event is not what this function reads: expected u32 in the member `count`, at byte 18 of the event as it was read again (")
     assert unread_as<Sized>("{\"size\":1e30}").starts_with("the event is not what this function reads: expected i64 in the member `size`, at byte 8 of the event as it was read again (")
     assert unread_as<Sized>("{\"size\":1,\"count\":-1.0}").starts_with("the event is not what this function reads: expected u32 in the member `count`, at byte 18 of the event as it was read again (")
@@ -925,7 +924,7 @@ test "the time of an HTTP API request and the size of an S3 object are read from
         let told = Recorded.told()
         assert told.len() == 3 && told[0].what == "response" && told[0].body == "{\"greeting\":\"/p 1580000000000 GET\"}"
         assert told[1].what == "response" && told[1].body == "{\"greeting\":\"/q 1583348638390 PUT\"}"
-        assert told[2].what == "error" && std.text.contains(told[2].body, "expected i64 at byte 46")
+        assert told[2].what == "error" && std.text.contains(told[2].body, "expected i64 in the member `timeEpoch` at byte 46")
         ()
     }
     // In each record of the batch, with the record that removes an object and has no size.
@@ -972,6 +971,35 @@ test "the readings of one event are bounded: 64 places of null are read, one mor
         return
     }
     assert many.records.len() == 1000 && many.records[999].b == "999"
+}
+
+test "a handler requiring Kinesis data is not called for missing or null data" {
+    let events: Vec<Invocation> = [
+        Invocation.of("missing", "{\"Records\":[{\"kinesis\":{\"data\":\"\"}},{\"kinesis\":{}}]}"),
+        Invocation.of("null", "{\"Records\":[{\"kinesis\":{\"data\":\"\"}},{\"kinesis\":{\"data\":null}}]}"),
+        Invocation.of("valid", "{\"Records\":[{\"kinesis\":{\"data\":\"\"}},{\"kinesis\":{\"data\":\"/w==\"}}]}"),
+    ]
+    provide { RuntimeApi.Scripted(events) } {
+        run<aws.lambda_runtime.events.KinesisEventWithData, aws.Blob>({ e, _ctx => .Ok(e.records[1].kinesis.data.clone()) })?
+        let told = Recorded.told()
+        assert told.len() == 3
+        for i in 0..2u64 {
+            assert told[i].what == "error" && std.text.contains(told[i].body, "\"errorType\":\"InvalidEvent\"")
+            assert std.text.contains(told[i].body, "Records[1].kinesis.data")
+        }
+        assert told[2].what == "response" && told[2].body == "\"/w==\""
+        ()
+    }
+    provide { RuntimeApi.Scripted(events) } {
+        run_streaming<aws.lambda_runtime.events.KinesisEventWithData>({ e, _ctx, out => try out.write_text("${e.records[1].kinesis.data.bytes[0]}") })?
+        let told = Recorded.told()
+        assert told.len() == 3
+        for i in 0..2u64 {
+            assert told[i].what == "error" && std.text.contains(told[i].body, "Records[1].kinesis.data")
+        }
+        assert told[2].what == "stream" && told[2].body == "255"
+        ()
+    }
 }
 
 test "an event that says null where its structure has a plain member is read as if the member were left out" {

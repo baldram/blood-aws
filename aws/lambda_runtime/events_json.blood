@@ -1063,47 +1063,65 @@ impl std.Json for KinesisRecord {
     }
 
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> KinesisRecord fails { std.json.Bad } {
-        let out: KinesisRecord = std.Default.default()
-        aws.internal.json_open(bytes, mut at, depth)?
-        let first = true
-        let found: u64 = 0
-        let seen: u64 = 0
-        loop {
-            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
-            match key {
-                "kinesisSchemaVersion" => {
-                    aws.internal.json_once(mut seen, 0, found, key)?
-                    out.kinesis_schema_version = text_at(bytes, mut at, depth)?
-                },
-                "partitionKey" => {
-                    aws.internal.json_once(mut seen, 1, found, key)?
-                    out.partition_key = text_at(bytes, mut at, depth)?
-                },
-                "sequenceNumber" => {
-                    aws.internal.json_once(mut seen, 2, found, key)?
-                    out.sequence_number = text_at(bytes, mut at, depth)?
-                },
-                "data" => {
-                    aws.internal.json_once(mut seen, 3, found, key)?
-                    out.data = of_at<aws.Blob>(bytes, mut at, depth, key)?
-                },
-                "approximateArrivalTimestamp" => {
-                    aws.internal.json_once(mut seen, 4, found, key)?
-                    out.approximate_arrival_timestamp = float_at(bytes, mut at, depth)?
-                },
-                "encryptionType" => {
-                    aws.internal.json_once(mut seen, 5, found, key)?
-                    out.encryption_type = opt_text_at(bytes, mut at, depth)?
-                },
-                _ => aws.internal.json_skip(bytes, mut at, depth)?,
-            }
-        }
-        out
+        kinesis_record_at(bytes, mut at, depth, false)?
     }
 
     fn absent() -> KinesisRecord fails { std.json.Bad } {
         std.Default.default()
     }
+}
+
+priv fn kinesis_missing(at: u64, field: str) -> std.json.Bad {
+    std.json.Bad { at, field: .Some(field.clone()), expected: "a required field", found: .Missing }
+}
+
+priv fn kinesis_bad_in(bad: std.json.Bad, parent: str) -> std.json.Bad {
+    let path = match bad.field { .Some(field) => "${parent}.${field}", .None => parent.clone() }
+    std.json.Bad { at: bad.at, field: .Some(path), expected: bad.expected.clone(), found: bad.found }
+}
+
+priv fn kinesis_record_at(bytes: [u8], mut at: u64, depth: u64, require_data: bool) -> KinesisRecord fails { std.json.Bad } {
+    let out: KinesisRecord = std.Default.default()
+    aws.internal.json_open(bytes, mut at, depth)?
+    let first = true
+    let found: u64 = 0
+    let seen: u64 = 0
+    loop {
+        let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
+        match key {
+            "kinesisSchemaVersion" => {
+                aws.internal.json_once(mut seen, 0, found, key)?
+                out.kinesis_schema_version = text_at(bytes, mut at, depth)?
+            },
+            "partitionKey" => {
+                aws.internal.json_once(mut seen, 1, found, key)?
+                out.partition_key = text_at(bytes, mut at, depth)?
+            },
+            "sequenceNumber" => {
+                aws.internal.json_once(mut seen, 2, found, key)?
+                out.sequence_number = text_at(bytes, mut at, depth)?
+            },
+            "data" => {
+                aws.internal.json_once(mut seen, 3, found, key)?
+                out.data = if require_data {
+                    aws.internal.json_value<aws.Blob>(bytes, mut at, depth, key)?
+                } else {
+                    of_at<aws.Blob>(bytes, mut at, depth, key)?
+                }
+            },
+            "approximateArrivalTimestamp" => {
+                aws.internal.json_once(mut seen, 4, found, key)?
+                out.approximate_arrival_timestamp = float_at(bytes, mut at, depth)?
+            },
+            "encryptionType" => {
+                aws.internal.json_once(mut seen, 5, found, key)?
+                out.encryption_type = opt_text_at(bytes, mut at, depth)?
+            },
+            _ => aws.internal.json_skip(bytes, mut at, depth)?,
+        }
+    }
+    if require_data && (seen & (1 << 3)) == 0 { fail kinesis_missing(at - 1, "data") }
+    out
 }
 
 impl std.Json for KinesisEventRecord {
@@ -1126,50 +1144,7 @@ impl std.Json for KinesisEventRecord {
     }
 
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> KinesisEventRecord fails { std.json.Bad } {
-        let out: KinesisEventRecord = std.Default.default()
-        aws.internal.json_open(bytes, mut at, depth)?
-        let first = true
-        let found: u64 = 0
-        let seen: u64 = 0
-        loop {
-            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
-            match key {
-                "kinesis" => {
-                    aws.internal.json_once(mut seen, 0, found, key)?
-                    out.kinesis = of_at<KinesisRecord>(bytes, mut at, depth, key)?
-                },
-                "eventSource" => {
-                    aws.internal.json_once(mut seen, 1, found, key)?
-                    out.event_source = text_at(bytes, mut at, depth)?
-                },
-                "eventVersion" => {
-                    aws.internal.json_once(mut seen, 2, found, key)?
-                    out.event_version = text_at(bytes, mut at, depth)?
-                },
-                "eventID" => {
-                    aws.internal.json_once(mut seen, 3, found, key)?
-                    out.event_id = text_at(bytes, mut at, depth)?
-                },
-                "eventName" => {
-                    aws.internal.json_once(mut seen, 4, found, key)?
-                    out.event_name = text_at(bytes, mut at, depth)?
-                },
-                "invokeIdentityArn" => {
-                    aws.internal.json_once(mut seen, 5, found, key)?
-                    out.invoke_identity_arn = text_at(bytes, mut at, depth)?
-                },
-                "awsRegion" => {
-                    aws.internal.json_once(mut seen, 6, found, key)?
-                    out.aws_region = text_at(bytes, mut at, depth)?
-                },
-                "eventSourceARN" => {
-                    aws.internal.json_once(mut seen, 7, found, key)?
-                    out.event_source_arn = text_at(bytes, mut at, depth)?
-                },
-                _ => aws.internal.json_skip(bytes, mut at, depth)?,
-            }
-        }
-        out
+        kinesis_event_record_at(bytes, mut at, depth, false)?
     }
 
     fn absent() -> KinesisEventRecord fails { std.json.Bad } {
@@ -1177,12 +1152,65 @@ impl std.Json for KinesisEventRecord {
     }
 }
 
+priv fn kinesis_event_record_at(bytes: [u8], mut at: u64, depth: u64, require_data: bool) -> KinesisEventRecord fails { std.json.Bad } {
+    let out: KinesisEventRecord = std.Default.default()
+    aws.internal.json_open(bytes, mut at, depth)?
+    let first = true
+    let found: u64 = 0
+    let seen: u64 = 0
+    loop {
+        let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
+        match key {
+            "kinesis" => {
+                aws.internal.json_once(mut seen, 0, found, key)?
+                if require_data {
+                    let read = try kinesis_record_at(bytes, mut at, depth + 1, true)
+                    out.kinesis = match read {
+                        .Ok(record) => record,
+                        .Err(bad) => fail kinesis_bad_in(bad, key),
+                    }
+                } else {
+                    out.kinesis = of_at<KinesisRecord>(bytes, mut at, depth, key)?
+                }
+            },
+            "eventSource" => {
+                aws.internal.json_once(mut seen, 1, found, key)?
+                out.event_source = text_at(bytes, mut at, depth)?
+            },
+            "eventVersion" => {
+                aws.internal.json_once(mut seen, 2, found, key)?
+                out.event_version = text_at(bytes, mut at, depth)?
+            },
+            "eventID" => {
+                aws.internal.json_once(mut seen, 3, found, key)?
+                out.event_id = text_at(bytes, mut at, depth)?
+            },
+            "eventName" => {
+                aws.internal.json_once(mut seen, 4, found, key)?
+                out.event_name = text_at(bytes, mut at, depth)?
+            },
+            "invokeIdentityArn" => {
+                aws.internal.json_once(mut seen, 5, found, key)?
+                out.invoke_identity_arn = text_at(bytes, mut at, depth)?
+            },
+            "awsRegion" => {
+                aws.internal.json_once(mut seen, 6, found, key)?
+                out.aws_region = text_at(bytes, mut at, depth)?
+            },
+            "eventSourceARN" => {
+                aws.internal.json_once(mut seen, 7, found, key)?
+                out.event_source_arn = text_at(bytes, mut at, depth)?
+            },
+            _ => aws.internal.json_skip(bytes, mut at, depth)?,
+        }
+    }
+    if require_data && (seen & 1) == 0 { fail kinesis_missing(at - 1, "kinesis") }
+    out
+}
+
 impl std.Json for KinesisEvent {
     fn to_json(x: Self, mut out: [u8], mut at: u64) {
-        let more = false
-        std.json.put(mut out, mut at, "{")
-        aws.internal.json_member<Vec<KinesisEventRecord>>(mut out, mut at, mut more, "Records", x.records)
-        std.json.put(mut out, mut at, "}")
+        put_kinesis_batch(x.records, mut out, mut at)
     }
 
     fn from_json(bytes: [u8], mut at: u64) -> KinesisEvent fails { std.json.Bad } {
@@ -1190,26 +1218,76 @@ impl std.Json for KinesisEvent {
     }
 
     fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> KinesisEvent fails { std.json.Bad } {
-        let out: KinesisEvent = std.Default.default()
-        aws.internal.json_open(bytes, mut at, depth)?
-        let first = true
-        let found: u64 = 0
-        let seen: u64 = 0
-        loop {
-            let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
-            match key {
-                "Records" => {
-                    aws.internal.json_once(mut seen, 0, found, key)?
-                    out.records = of_at<Vec<KinesisEventRecord>>(bytes, mut at, depth, key)?
-                },
-                _ => aws.internal.json_skip(bytes, mut at, depth)?,
-            }
-        }
-        out
+        KinesisEvent { records: kinesis_batch_at(bytes, mut at, depth, false)? }
     }
 
     fn absent() -> KinesisEvent fails { std.json.Bad } {
         std.Default.default()
+    }
+}
+
+priv fn put_kinesis_batch(records: Vec<KinesisEventRecord>, mut out: [u8], mut at: u64) {
+    let more = false
+    std.json.put(mut out, mut at, "{")
+    aws.internal.json_member<Vec<KinesisEventRecord>>(mut out, mut at, mut more, "Records", records)
+    std.json.put(mut out, mut at, "}")
+}
+
+priv fn kinesis_data_list_at(bytes: [u8], mut at: u64, depth: u64) -> Vec<KinesisEventRecord> fails { std.json.Bad } {
+    aws.internal.json_open_list(bytes, mut at, depth)?
+    let records: Vec<KinesisEventRecord> = []
+    while aws.internal.json_item(bytes, mut at, records.is_empty())? {
+        let read = try kinesis_event_record_at(bytes, mut at, depth + 1, true)
+        match read {
+            .Ok(record) => records.push(record),
+            .Err(bad) => fail kinesis_bad_in(bad, "Records[${records.len()}]"),
+        }
+    }
+    records
+}
+
+priv fn kinesis_batch_at(bytes: [u8], mut at: u64, depth: u64, require_data: bool) -> Vec<KinesisEventRecord> fails { std.json.Bad } {
+    let records: Vec<KinesisEventRecord> = []
+    aws.internal.json_open(bytes, mut at, depth)?
+    let first = true
+    let found: u64 = 0
+    let seen: u64 = 0
+    loop {
+        let .Some(key) = aws.internal.json_key_at(bytes, mut at, mut first, mut found)? else { break }
+        if key == "Records" {
+            aws.internal.json_once(mut seen, 0, found, key)?
+            if require_data {
+                let read = try kinesis_data_list_at(bytes, mut at, depth + 1)
+                records = match read {
+                    .Ok(items) => items,
+                    .Err(bad) => fail std.json.Bad { at: bad.at, field: .Some(bad.field ?? key), expected: bad.expected.clone(), found: bad.found },
+                }
+            } else {
+                records = of_at<Vec<KinesisEventRecord>>(bytes, mut at, depth, key)?
+            }
+        } else {
+            aws.internal.json_skip(bytes, mut at, depth)?
+        }
+    }
+    if require_data && seen == 0 { fail kinesis_missing(at - 1, "Records") }
+    records
+}
+
+impl std.Json for KinesisEventWithData {
+    fn to_json(x: Self, mut out: [u8], mut at: u64) {
+        put_kinesis_batch(x.records, mut out, mut at)
+    }
+
+    fn from_json(bytes: [u8], mut at: u64) -> KinesisEventWithData fails { std.json.Bad } {
+        KinesisEventWithData.from_json_at(bytes, mut at, 0)?
+    }
+
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> KinesisEventWithData fails { std.json.Bad } {
+        KinesisEventWithData { records: kinesis_batch_at(bytes, mut at, depth, true)? }
+    }
+
+    fn absent() -> KinesisEventWithData fails { std.json.Bad } {
+        fail kinesis_missing(0, "Records")
     }
 }
 

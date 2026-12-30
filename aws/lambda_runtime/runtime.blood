@@ -148,10 +148,10 @@ pub fn endpoint() -> str needs { std.sys.Env } fails { aws.Error } {
 /// the same member in the event as it came.
 priv fn invalid_event(u: Unread) -> aws.Error {
     let b = u.bad
+    let member = if b.field is .Some(name) { " in the member `${name}`" } else { "" }
     let message = if !u.again {
-        "the event is not what this function reads: expected ${b.expected} at byte ${b.at}"
+        "the event is not what this function reads: expected ${b.expected}${member} at byte ${b.at}"
     } else {
-        let member = if b.field is .Some(name) { " in the member `${name}`" } else { "" }
         "the event is not what this function reads: expected ${b.expected}${member}, at byte ${b.at} of the event as it was read again (without the `null` members, and with the whole numbers written plainly, that stopped a reading before): that is not the byte of the event as it came"
     }
     aws.Error { kind: .Serialization, code: aws.lambda_runtime.error.INVALID_EVENT, message }

@@ -216,7 +216,7 @@ in `aws.lambda_runtime.events`, after the events AWS documents:
 | An Application Load Balancer. *New in 1.4.0* | `AlbTargetGroupRequest` | `AlbTargetGroupResponse` |
 | Amazon SNS. *New in 1.4.0* | `SnsEvent` | Not read |
 | Amazon DynamoDB Streams. *New in 1.4.0* | `DynamoDbEvent` | `DynamoDbBatchResponse`, where the event source mapping reports failures by item; otherwise anything |
-| Amazon Kinesis Data Streams. *New in 1.4.0* | `KinesisEvent` | `KinesisBatchResponse`, the same way |
+| Amazon Kinesis Data Streams. *New in 1.4.0* | `KinesisEvent` or `KinesisEventWithData` | `KinesisBatchResponse`, the same way |
 | A job of Amazon S3 Batch Operations, schema versions 1.0 and 2.0. *New in 1.4.0* | `S3BatchJobEvent` | `S3BatchJobResponse` |
 | A trigger of an Amazon Cognito user pool. *New in 1.5.0* | `CognitoPreSignupEvent`, `CognitoPostConfirmationEvent`, `CognitoPreAuthenticationEvent`, `CognitoPostAuthenticationEvent`, `CognitoPreTokenGenerationEvent`, `CognitoPreTokenGenerationV2Event`, `CognitoCustomMessageEvent` | The event itself, with its `response` set |
 | A subscription filter of Amazon CloudWatch Logs. *New in 1.5.0* | `CloudWatchLogsEvent`; `awslogs.decode()` unpacks its log events | Not read |
@@ -363,6 +363,14 @@ such a number for an `i64`; `run` reads the event again with the number written 
 number that is not whole (`1.5`) is refused as before. And an event that still is not read
 after that fails as `InvalidEvent` with what the last reading said, the member by its name,
 where it used to name the `null` that had been dealt with.
+
+For a handler that needs the payload of every Kinesis record, use `KinesisEventWithData`
+instead of `KinesisEvent`. Both expose the same records. The former requires a `Records`
+array and a base64 string at each `kinesis.data`: an explicit `""` means zero bytes,
+but a missing or `null` value fails decoding. For example, `Records[1].kinesis.data`
+identifies an invalid payload in the second record. `std.json.decode` and the typed
+runtime both enforce this; the runtime reports `InvalidEvent` without calling the handler.
+Other record members keep the behavior of `KinesisEvent`.
 
 A function behind a Kinesis stream, which names the record Lambda is to hand the batch over
 again from:

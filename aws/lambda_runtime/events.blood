@@ -920,6 +920,12 @@ pub struct KinesisEvent {
     pub records: Vec<KinesisEventRecord>
 }
 
+/// A Kinesis batch that requires `Records` and a base64 `kinesis.data` in each record.
+/// Other record members are read as for `KinesisEvent`.
+pub struct KinesisEventWithData {
+    pub records: Vec<KinesisEventRecord>
+}
+
 /// What a function answers a batch of Kinesis with when its event source mapping reports
 /// failures by item (`ReportBatchItemFailures`): Lambda hands the batch over again from the
 /// first record named. An empty list says the whole batch is done.

@@ -1031,6 +1031,7 @@ field aws.lambda_runtime.events.KinesisEventRecord.event_source_arn: str
 field aws.lambda_runtime.events.KinesisEventRecord.event_version: str
 field aws.lambda_runtime.events.KinesisEventRecord.invoke_identity_arn: str
 field aws.lambda_runtime.events.KinesisEventRecord.kinesis: KinesisRecord
+field aws.lambda_runtime.events.KinesisEventWithData.records: Vec<KinesisEventRecord>
 field aws.lambda_runtime.events.KinesisRecord.approximate_arrival_timestamp: f64
 field aws.lambda_runtime.events.KinesisRecord.data: aws.Blob
 field aws.lambda_runtime.events.KinesisRecord.encryption_type: Option<str> = .None
@@ -1488,6 +1489,7 @@ impl std.Json for aws.lambda_runtime.events.KafkaSchemaMetadata
 impl std.Json for aws.lambda_runtime.events.KinesisBatchResponse
 impl std.Json for aws.lambda_runtime.events.KinesisEvent
 impl std.Json for aws.lambda_runtime.events.KinesisEventRecord
+impl std.Json for aws.lambda_runtime.events.KinesisEventWithData
 impl std.Json for aws.lambda_runtime.events.KinesisRecord
 impl std.Json for aws.lambda_runtime.events.RabbitMqBasicProperties
 impl std.Json for aws.lambda_runtime.events.RabbitMqEvent
@@ -1774,6 +1776,7 @@ struct aws.lambda_runtime.events.KafkaSchemaMetadata
 struct aws.lambda_runtime.events.KinesisBatchResponse
 struct aws.lambda_runtime.events.KinesisEvent
 struct aws.lambda_runtime.events.KinesisEventRecord
+struct aws.lambda_runtime.events.KinesisEventWithData
 struct aws.lambda_runtime.events.KinesisRecord
 struct aws.lambda_runtime.events.RabbitMqBasicProperties
 struct aws.lambda_runtime.events.RabbitMqEvent

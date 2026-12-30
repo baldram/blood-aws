@@ -562,6 +562,7 @@ export const SOURCES = {
   ],
   'lambda-events-kinesis.blood': [
     decl('aws/lambda_runtime/events.blood', 'struct', 'KinesisEvent'),
+    decl('aws/lambda_runtime/events.blood', 'struct', 'KinesisEventWithData'),
     decl('aws/lambda_runtime/events.blood', 'struct', 'KinesisEventRecord'),
     decl('aws/lambda_runtime/events.blood', 'struct', 'KinesisRecord'),
     decl('aws/lambda_runtime/events.blood', 'struct', 'KinesisBatchResponse'),
