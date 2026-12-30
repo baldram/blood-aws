@@ -32,3 +32,6 @@ telemetry/blood-lint.json
 
 # What a run of the proof on AWS itself writes when PROOF_OUT names no other place.
 /aws-proof/out/
+
+# IntelliJ IDEA project files
+.idea/
