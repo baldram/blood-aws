@@ -723,6 +723,12 @@ test "a batch of Kinesis with a tumbling window is read with its window and its 
     let again: KinesisTimeWindowEvent = std.json.decode(std.json.encode(e))?
     assert std.json.encode(again) == std.json.encode(e) && again.window.end.ns == e.window.end.ns
 
+    let normal_end = "{\"Records\":[],\"window\":{\"start\":\"2020-12-09T07:04:00Z\",\"end\":\"2020-12-09T07:06:00Z\"},\"state\":{},\"isFinalInvokeForWindow\":true,\"isWindowTerminatedEarly\":false}"
+    let final_batch: KinesisTimeWindowEvent = std.json.decode(normal_end)?
+    assert final_batch.is_final_invoke_for_window && !final_batch.is_window_terminated_early
+    let encoded = std.json.encode(final_batch)
+    assert encoded.contains("\"isFinalInvokeForWindow\":true") && encoded.contains("\"isWindowTerminatedEarly\":false")
+
     // The last invocation of a window: here it was ended early, and brings no record.
     let last: KinesisTimeWindowEvent = std.json.decode("{\"Records\":[],\"window\":{\"start\":\"2020-12-09T07:04:00Z\",\"end\":\"2020-12-09T07:06:00Z\"},\"state\":{},\"eventSourceARN\":null,\"isFinalInvokeForWindow\":true,\"isWindowTerminatedEarly\":true}")?
     assert last.is_final_invoke_for_window && last.is_window_terminated_early && last.records.is_empty() && last.state.is_empty()
@@ -754,6 +760,12 @@ test "a batch of DynamoDB Streams with a tumbling window is read with its window
     // What is written is read back the same.
     let again: DynamoDbTimeWindowEvent = std.json.decode(std.json.encode(e))?
     assert std.json.encode(again) == std.json.encode(e) && again.window.end.ns == e.window.end.ns
+
+    let normal_end = "{\"Records\":[],\"window\":{\"start\":\"2020-07-30T17:00:00Z\",\"end\":\"2020-07-30T17:05:00Z\"},\"state\":{},\"isFinalInvokeForWindow\":true,\"isWindowTerminatedEarly\":false}"
+    let final_batch: DynamoDbTimeWindowEvent = std.json.decode(normal_end)?
+    assert final_batch.is_final_invoke_for_window && !final_batch.is_window_terminated_early
+    let encoded = std.json.encode(final_batch)
+    assert encoded.contains("\"isFinalInvokeForWindow\":true") && encoded.contains("\"isWindowTerminatedEarly\":false")
 
     // The last invocation of a window: here it was ended early, and brings no record.
     let last: DynamoDbTimeWindowEvent = std.json.decode("{\"Records\":[],\"window\":{\"start\":\"2020-07-30T17:00:00Z\",\"end\":\"2020-07-30T17:05:00Z\"},\"state\":{},\"eventSourceARN\":null,\"isFinalInvokeForWindow\":true,\"isWindowTerminatedEarly\":true}")?
