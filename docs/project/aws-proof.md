@@ -131,9 +131,15 @@ too late, which no part provokes.
 Sixteen of the seventeen parts passed with the code of 2.1.0, in one run of 31 December 2026. `refresh`
 was not run. Unlike for 2.0.0, every part passed at a single commit.
 
-**This run was built with Blood 0.0.28.** 2.1.0 moved to Blood 0.0.29 after it, and the proof was not run
-again. The move changed `aws.otlp`, which handles one more kind of attribute value, and no code of the
-runtime, of the binding or of a generated client.
+**This run was built with Blood 0.0.28.** 2.1.0 then moved to Blood 0.0.29, and the proof ran again on
+1 January 2027, at `d88b648`
+([run 53078953735](https://github.com/guizmaii-opensource/blood-aws/actions/runs/53078953735)). Fifteen
+parts passed. `telemetry` failed: the collector accepted the two spans, and X-Ray showed no trace after
+five minutes. It failed the same way in a second run, then passed in four runs in a row
+([53087091799](https://github.com/guizmaii-opensource/blood-aws/actions/runs/53087091799) is the first).
+The cause of the two failures is not known: the spans the program exports are the same with both
+versions of Blood, apart from their ids and times. Since then, when X-Ray shows no trace, the part prints
+the log of the collector, which says what it sent to X-Ray.
 
 
 | Part | Passed on AWS |
