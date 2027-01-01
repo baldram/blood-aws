@@ -122,6 +122,16 @@ traced() {
   grep -Ei 'error|refused|dropp' "$OUT/logs/telemetry-collector.log" | head -n 20 || :
 }
 
+# The trace, read back. When X-Ray does not show it, what the collector logged since it took
+# the spans is printed: its X-Ray exporter logs what X-Ray refused, and retries later than
+# the fifteen seconds `traced` waits. It is shown and decides nothing.
+read_back() {
+  "$BIN/proof-xray" traces "$SERVICE" && return 0
+  echo "the log of the collector, its last 60 lines:"
+  docker logs "$COLLECTOR" 2>&1 | tail -n 60 | cut -c1-600 || :
+  return 1
+}
+
 collector_down() {
   docker logs "$COLLECTOR" >"$OUT/logs/telemetry-collector.log" 2>&1 || :
   docker rm --force "$COLLECTOR"
@@ -134,7 +144,7 @@ if command -v docker >/dev/null 2>&1; then
   check "the AWS Distro for OpenTelemetry Collector, on this machine" collector_up
   if [ -e "$COLLECTOR_UP" ]; then
     check "a trace, sampled by the rule and sent to the collector" traced
-    check "the trace, read back from X-Ray with BatchGetTraces" "$BIN/proof-xray" traces "$SERVICE"
+    check "the trace, read back from X-Ray with BatchGetTraces" read_back
   else
     # The check above failed, and the part with it. Nothing was sent, so there is nothing
     # to wait five minutes for in X-Ray.

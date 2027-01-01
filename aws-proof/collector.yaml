@@ -19,6 +19,10 @@ exporters:
     verbosity: basic
 
 service:
+  # At `debug`, the X-Ray exporter logs the segments X-Ray did not process, and why.
+  telemetry:
+    logs:
+      level: debug
   pipelines:
     traces:
       receivers: [otlp]
